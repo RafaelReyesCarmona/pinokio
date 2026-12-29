@@ -1,0 +1,35 @@
+name: Tray
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: node --test tray/test/unit.test.js tray/test/contract.test.js
+      - name: Drive the real app
+        shell: bash
+        run: |
+          for args in "" "--tray-hidden" "--minimal" "--minimal --tray-hidden"; do
+            echo "== e2e $args"
+            node node_modules/electron/cli.js tray/test/e2e.js $args
+          done
+      - name: Build the unsigned installer
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pinokio-Windows-unsigned
+          path: dist-win32/Pinokio.exe
+          if-no-files-found: error
+          retention-days: 30
