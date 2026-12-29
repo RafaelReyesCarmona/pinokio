@@ -36,7 +36,8 @@ const notify = (body) => {
     console.warn('[tray] notification failed', error)
   }
 }
-const iconPath = path.resolve(__dirname, '..', 'assets', 'icon_small.png')
+// Own copy: the packaged app leaves assets/icon_small.png out of its files.
+const iconPath = path.resolve(__dirname, 'icon.png')
 
 const firstLine = (error) => String((error && error.message) || error || '').split('\n')[0].slice(0, 200)
 
@@ -226,7 +227,8 @@ const createTray = () => {
   t = forLocale(app.getLocale())
   refreshList()
   minimal = ['minimal', 'background'].includes(pinokiod.kernel.store.get('mode'))
-  tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 }))
+  const icon = nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 })
+  tray = new Tray(icon)
   tray.setToolTip('Pinokio')
   tray.on('click', open)
   tray.on('right-click', showMenu)
@@ -234,6 +236,7 @@ const createTray = () => {
     replaceMinimalTray()
     if (startHidden) skipFirstBrowserTab()
   }
+  console.log(icon.isEmpty() ? '[tray] no icon' : '[tray] ready')
 }
 
 // minimal.js creates its own, simpler tray icon: remove it so there is only one.
