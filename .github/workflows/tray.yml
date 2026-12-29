@@ -45,6 +45,16 @@ jobs:
           name: pictures
           path: dist-win32/pictures
           retention-days: 7
+      - if: always() # temporary: look at the pictures from the log
+        shell: python
+        run: |
+          import base64, glob, subprocess, sys
+          subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pillow'])
+          from PIL import Image
+          for f in sorted(glob.glob('dist-win32/pictures/*.png')):
+              Image.open(f).convert('RGB').save('x.jpg', quality=60)
+              b = base64.b64encode(open('x.jpg', 'rb').read()).decode()
+              for i in range(0, len(b), 4000): print('PIC', f.replace('\\', '/').split('/')[-1], b[i:i+4000])
       - uses: actions/upload-artifact@v4
         with:
           name: Pinokio-Windows-unsigned

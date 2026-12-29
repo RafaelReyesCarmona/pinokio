@@ -47,6 +47,11 @@ write(path.join(home, 'api', 'fresh', 'pinokio.js'), `module.exports = {
 write(path.join(home, 'api', 'fresh', 'install.js'), `module.exports = { run: [] }`)
 if (minimal) write(path.join(tmp, '.pinokio', 'config.json'), JSON.stringify({ mode: 'minimal' }))
 
+// Windows gives Electron its folders from here, if they exist.
+for (const dir of ['Roaming', 'Local']) fs.mkdirSync(path.join(tmp, 'AppData', dir), { recursive: true })
+env.APPDATA = path.join(tmp, 'AppData', 'Roaming')
+env.LOCALAPPDATA = path.join(tmp, 'AppData', 'Local')
+
 const log = fs.openSync(path.join(tmp, 'log.txt'), 'a')
 const say = (text) => console.log(text)
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))

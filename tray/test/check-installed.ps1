@@ -36,7 +36,8 @@ function Server {
   try { (Invoke-WebRequest http://localhost:42000/ -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false }
 }
 function Tell-Icon($message) { # what Windows sends when the icon is clicked
-  $window = [Win.Api]::FindWindow('PinokioTray', $null)
+  $window = [Win.Api]::FindWindow('PinokioTray', [NullString]::Value)
+  if ($window -eq [IntPtr]::Zero) { throw 'the icon does not answer' }
   [Win.Api]::PostMessage($window, 0x8001, [IntPtr]::Zero, [IntPtr]$message) | Out-Null
 }
 function Click-Icon { Tell-Icon 0x400 }
@@ -44,7 +45,7 @@ function Open-Menu {
   $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
   [Win.Api]::SetCursorPos($screen.Right - 420, $screen.Bottom - 10) | Out-Null
   Tell-Icon 0x7B
-  Until 'the menu opens' { [Win.Api]::FindWindow('#32768', $null) -ne [IntPtr]::Zero } 10
+  Until 'the menu opens' { [Win.Api]::FindWindow('#32768', [NullString]::Value) -ne [IntPtr]::Zero } 10
   Start-Sleep -Milliseconds 500
 }
 function Press($key, $times = 1) {
