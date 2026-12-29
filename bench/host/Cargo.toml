@@ -1,0 +1,12 @@
+[package]
+name = "host"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+tao = "0.38"
+wry = "0.58"
+tray-icon = "0.29"
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
