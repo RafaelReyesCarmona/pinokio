@@ -1,3 +1,52 @@
+<!-- Inicio del añadido de este fork -->
+# Pinokio con icono de bandeja para Windows
+
+Esta es una versión de [Pinokio](https://github.com/pinokiocomputer/pinokio) que sigue funcionando en segundo plano y se maneja desde un icono junto al reloj de Windows. Todo lo demás es igual que en el original, cuya documentación sigue [más abajo](#pinokio).
+
+**[Descargar el instalador para Windows](https://github.com/RafaelReyesCarmona/pinokio/releases/latest)**. No está firmado, así que Windows puede mostrar un aviso al abrirlo. Se instala encima de Pinokio y conserva tus aplicaciones. Al terminar no aparece ningún mensaje: Pinokio se abre solo.
+
+## Qué cambia respecto al original
+
+| | Pinokio original | Esta versión |
+| --- | --- | --- |
+| Al cerrar la ventana | Se cierra Pinokio y se paran las aplicaciones | Pinokio y las aplicaciones siguen en marcha (se puede desactivar) |
+| Icono junto al reloj | Solo en el modo mínimo, con abrir, reiniciar y salir | Siempre, con un menú para gestionar cada aplicación |
+| Iniciar, parar, actualizar y borrar aplicaciones | Desde la ventana | Desde la ventana o desde el icono |
+| Arrancar con Windows | No | Opcional: arranca oculto, solo con el icono |
+| Actualizaciones de Pinokio | Desde el repositorio original | Desde este repositorio, para no perder el icono |
+
+Los cambios son solo para Windows.
+
+## Cómo se usa
+
+<img src=".github/bandeja/icono.png" width="155" alt="Icono de Pinokio junto al reloj de Windows">
+
+Haz clic izquierdo en el icono para abrir Pinokio y clic derecho para ver el menú. Si no lo ves, pulsa la flecha **^** junto al reloj y arrástralo a la barra.
+
+<img src=".github/bandeja/menu.png" width="565" alt="Menú del icono de Pinokio, con el submenú de una aplicación abierto">
+
+1. **Icono de Pinokio.** Está visible siempre que Pinokio está en marcha.
+2. **Tus aplicaciones.** El círculo relleno ● indica que está en marcha, y el vacío ○ que está parada.
+3. **Iniciar o parar** la aplicación. Si aún no está instalada, «Iniciar» abre su página.
+4. **Actualizar** ejecuta el actualizador de la propia aplicación. Si está en marcha, antes te pide permiso para pararla. Si la aplicación no trae actualizador, la opción sale desactivada.
+5. **Borrar** la aplicación. Siempre pide confirmación.
+6. **Parar todas** las aplicaciones a la vez.
+7. **Iniciar Pinokio con Windows.** Viene desactivado.
+8. **Seguir en segundo plano al cerrar la ventana.** Viene activado. Para cerrar Pinokio del todo, usa «Salir».
+
+Antes de borrar se muestra la carpeta que se va a eliminar, y la opción marcada es «Cancelar»:
+
+<img src=".github/bandeja/borrar.png" width="556" alt="Aviso de confirmación antes de borrar una aplicación">
+
+El menú sale en español o en inglés, según el idioma de Windows. La primera vez que arranca, Pinokio puede tardar cerca de un minuto en prepararse; mientras tanto el menú puede mostrar «Cargando aplicaciones…».
+
+## Mantenerlo al día con el original
+
+El añadido está en la carpeta [`tray`](tray), separado del código original, para poder incorporar sus novedades sin volver a programarlo. Los pasos están en [`tray/README.md`](tray/README.md).
+
+---
+<!-- Fin del añadido de este fork -->
+
 # Pinokio
 
 Launch Anything.

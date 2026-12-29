@@ -1,3 +1,4 @@
+require('./tray') // Windows tray icon (fork addition, see tray/README.md)
 const { app } = require('electron')
 const Pinokiod = require("pinokiod")
 const config = require('./config')
