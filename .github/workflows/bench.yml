@@ -7,7 +7,8 @@ permissions:
 jobs:
   trace:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { home: [empty, tools] } }
     env:
       PINOKIO_HOME: C:\pinokio-bench
     steps:
@@ -15,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
-      - run: bash bench/trace-run.sh
+      - run: bash bench/trace-run.sh ${{ matrix.home }}
         shell: bash
   bench:
     if: contains(github.event.head_commit.message, '[full]')
