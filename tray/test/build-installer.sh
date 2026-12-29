@@ -4,7 +4,10 @@
 # writes latest.yml last, with the checksum of the finished installer.
 cd "$(dirname "$0")/../.." || exit 1
 rm -f dist-win32/latest.yml
-node node_modules/electron-builder/cli.js --win --publish never > builder.log 2>&1 &
+# Outside the project: electron-builder packs every file it finds here, and a
+# file that grows meanwhile corrupts the package.
+log=$(mktemp)
+node node_modules/electron-builder/cli.js --win --publish never > "$log" 2>&1 &
 builder=$!
 for _ in $(seq 180); do
   [ -s dist-win32/latest.yml ] && break
@@ -13,7 +16,7 @@ for _ in $(seq 180); do
 done
 sleep 2
 kill "$builder" 2>/dev/null
-cat builder.log
+cat "$log"
 node - <<'JS'
 const fs = require('fs')
 const expected = /^sha512: (.+)$/m.exec(fs.readFileSync('dist-win32/latest.yml', 'utf8'))[1].trim()
