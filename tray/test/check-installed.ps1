@@ -49,7 +49,9 @@ function Icon-Shown { # asks Windows whether the icon is by the clock or behind 
   $icon.Window = [Win.Api]::FindWindow('PinokioTray', [NullString]::Value)
   $icon.Id = 1
   $place = New-Object Win.Api+Rect
-  [Win.Api]::Shell_NotifyIconGetRect([ref]$icon, [ref]$place) -eq 0
+  # 0: by the clock. 1: behind the arrow, where Windows puts it from the second
+  # start on, until the user drags it out. Negative: there is no icon.
+  [Win.Api]::Shell_NotifyIconGetRect([ref]$icon, [ref]$place) -ge 0
 }
 function Click-Icon { Tell-Icon 0x400 }
 function Open-Menu {

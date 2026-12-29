@@ -23,7 +23,7 @@ Los cambios son solo para Windows.
 
 <img src=".github/bandeja/icono.png" width="155" alt="Icono de Pinokio junto al reloj de Windows">
 
-Haz clic izquierdo en el icono para abrir Pinokio y clic derecho para ver el menú. Si no lo ves, pulsa la flecha **^** junto al reloj y arrástralo a la barra.
+Haz clic izquierdo en el icono para abrir Pinokio y clic derecho para ver el menú. Windows suele esconderlo tras la flecha **^** junto al reloj. Púlsala y arrastra el icono a la barra para verlo siempre.
 
 <img src=".github/bandeja/menu.png" width="565" alt="Menú del icono de Pinokio, con el submenú de una aplicación abierto">
 
