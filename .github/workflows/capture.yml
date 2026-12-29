@@ -17,7 +17,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type 'using System; using System.Runtime.InteropServices; public class M { [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e); }'
+          Add-Type 'using System; using System.Runtime.InteropServices; public class M { [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l); public delegate bool P(IntPtr h, IntPtr l); [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); public static void HideConsoles() { EnumWindows((h, l) => { var s = new System.Text.StringBuilder(99); GetClassName(h, s, 99); if (s.ToString() == "ConsoleWindowClass") ShowWindow(h, 6); return true; }, IntPtr.Zero); } }'
+          [M]::HideConsoles()
+          Set-DisplayResolution -Width 1280 -Height 800 -Force -ErrorAction SilentlyContinue
           Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer EnableAutoTray 0
           Stop-Process -Name explorer -Force; Start-Sleep 6
           if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
@@ -33,19 +35,18 @@ jobs:
             "PNGEND"
           }
           function Step($n) { New-Item "$s\$n" -ItemType File | Out-Null }
-          function Move($x, $y) { [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point $x, $y }
+          function PointTo($x, $y) { [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point $x, $y }
           Start-Process node -ArgumentList 'node_modules/electron/cli.js', 'tray/test/capture.js', '--lang=es' -NoNewWindow -RedirectStandardOutput o.txt -RedirectStandardError e.txt
           foreach ($i in 1..150) { if (Test-Path "$s\ready") { break }; Start-Sleep 1 }
           Get-Content "$s\ready"; Start-Sleep 8
           $r = Get-Content "$s\ready" | ConvertFrom-Json
-          Shot window
+          [M]::HideConsoles(); Start-Sleep 2; Shot window
           Step close; Start-Sleep 3; Shot notice
           Start-Sleep 7
-          Move ($r.x + 10) ($r.y + 10); Start-Sleep 1
-          Step menu; Start-Sleep 3; Shot menu
-          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400
-          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400
-          [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep 1; Shot submenu
+          PointTo ($r.x + 10) ($r.y + 10); Start-Sleep 1
+          Shot tooltip; [M]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); [M]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 4; Shot menu
+          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 500; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 500; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 500; Shot sub3
+          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 500; [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep -Milliseconds 500; Start-Sleep 1; Shot submenu
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Start-Sleep 1
           Step delete; Start-Sleep 3; Shot delete
           Get-Content e.txt | Select-Object -Last 15
