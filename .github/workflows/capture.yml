@@ -1,0 +1,52 @@
+name: Capture (temporary)
+on:
+  push:
+    branches: [claude/project-thread-ijixeu]
+jobs:
+  capture:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: node node_modules/electron/install.js
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public class M { [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e); }'
+          Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer EnableAutoTray 0
+          Stop-Process -Name explorer -Force; Start-Sleep 6
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
+          $s = "$pwd\steps"; New-Item -ItemType Directory $s | Out-Null; $env:CAP_STEPS = $s
+          function Shot($n) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $bmp.Save("$pwd\$n.png"); 
+            "PNGBEGIN $n"
+            $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.png"))
+            for ($i = 0; $i -lt $t.Length; $i += 4000) { "PNG " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
+            "PNGEND"
+          }
+          function Step($n) { New-Item "$s\$n" -ItemType File | Out-Null }
+          function Move($x, $y) { [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point $x, $y }
+          Start-Process node -ArgumentList 'node_modules/electron/cli.js', 'tray/test/capture.js', '--lang=es' -NoNewWindow -RedirectStandardOutput o.txt -RedirectStandardError e.txt
+          foreach ($i in 1..150) { if (Test-Path "$s\ready") { break }; Start-Sleep 1 }
+          Get-Content "$s\ready"; Start-Sleep 8
+          $r = Get-Content "$s\ready" | ConvertFrom-Json
+          Shot window
+          Step close; Start-Sleep 3; Shot notice
+          Start-Sleep 7
+          Move ($r.x + 10) ($r.y + 10); Start-Sleep 1
+          Step menu; Start-Sleep 3; Shot menu
+          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400
+          [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 400
+          [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep 1; Shot submenu
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Start-Sleep 1
+          Step delete; Start-Sleep 3; Shot delete
+          Get-Content e.txt | Select-Object -Last 15
+          exit 0
