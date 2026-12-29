@@ -39,6 +39,6 @@ Si alguna da conflicto, acepta la versión del original y vuelve a poner esa lí
 ## Pruebas
 
 - `node --test tray/test/unit.test.js tray/test/contract.test.js`
-- `npx electron tray/test/e2e.js`, y también con `--tray-hidden` y `--minimal`. Arranca Pinokio de verdad con carpetas temporales. Cierra antes tu Pinokio: usa el mismo puerto.
+- `bash tray/test/run-e2e.sh`, y también con `--tray-hidden` y `--minimal`. Arranca Pinokio de verdad con carpetas temporales. Cierra antes tu Pinokio: usa el mismo puerto.
 
 El workflow `Tray` hace todo esto en Windows y deja el instalador sin firmar como artefacto.

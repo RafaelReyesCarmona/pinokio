@@ -23,7 +23,7 @@ jobs:
         run: |
           for args in "" "--tray-hidden" "--minimal" "--minimal --tray-hidden"; do
             echo "== e2e $args"
-            node node_modules/electron/cli.js tray/test/e2e.js $args
+            bash tray/test/run-e2e.sh $args
           done
       - name: Build the unsigned installer
         run: npx electron-builder --win --publish never

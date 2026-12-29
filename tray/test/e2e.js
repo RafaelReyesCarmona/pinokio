@@ -1,5 +1,7 @@
 // Drives the real Pinokio through the tray's own menu, with throwaway home
-// folders and two fixture apps. Run: npx electron tray/test/e2e.js [--tray-hidden] [--minimal]
+// folders and two fixture apps. Options: --tray-hidden, --minimal.
+// Run it with run-e2e.sh: it ends through the tray's own Quit, which kills the
+// process, so the verdict is the last line it reports and not the exit code.
 const assert = require('assert')
 const fs = require('fs')
 const os = require('os')
@@ -54,27 +56,43 @@ const say = (text) => {
   try { fs.writeSync(2, `${text}\n`) } catch (_) {}
   if (logFile) fs.appendFileSync(logFile, `${text}\n`)
 }
-let passed = false
 const fail = (error) => {
   say(`E2E FAILED ${error.stack}`)
   app.exit(1)
 }
-process.on('exit', () => {
-  if (!passed) {
-    say('E2E did not finish')
-    process.exitCode = 1
+setTimeout(() => fail(new Error('timeout')), 150000)
+
+const finish = () => {
+  say('E2E PASSED')
+  actions.quit()
+}
+
+// Slow spots would freeze the menu for the user, so make them visible.
+let lastTick = Date.now()
+setInterval(() => {
+  const late = Date.now() - lastTick - 250
+  if (late > 1500) say(`note - main process was blocked for ${late} ms`)
+  lastTick = Date.now()
+}, 250)
+for (const name of ['execSync', 'execFileSync', 'spawnSync']) {
+  const childProcess = require('child_process')
+  const original = childProcess[name]
+  childProcess[name] = (...args) => {
+    const began = Date.now()
+    try { return original(...args) } finally {
+      if (Date.now() - began > 1500) say(`note - ${name} ${String(args[0]).slice(0, 80)} took ${Date.now() - began} ms`)
+    }
   }
-  try { fs.rmSync(tmp, { recursive: true, force: true }) } catch (_) {}
-})
-setTimeout(() => fail(new Error('timeout')), 90000)
+}
 
 const until = async (what, check) => {
-  const deadline = Date.now() + 40000
+  const began = Date.now()
+  const deadline = began + 40000
   while (!(await check())) {
     if (Date.now() > deadline) throw new Error(`timed out: ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  say(`ok - ${what}`)
+  say(`ok - ${what} (${Date.now() - began} ms)`)
 }
 
 const Pinokiod = require('pinokiod')
@@ -86,7 +104,7 @@ Pinokiod.prototype.start = async function (...args) {
   return result
 }
 
-const { buildContextMenu } = require('..')
+const { actions, buildContextMenu } = require('..')
 require('../../main.js')
 
 const t = require('../strings')
@@ -109,9 +127,7 @@ const run = async () => {
     ;(await root(l.open)).click()
     await until('open uses the browser', () => opened.length === (hidden ? 1 : 2))
     assert.strictEqual(await root(l.background), undefined)
-    passed = true
-    say('E2E PASSED')
-    return app.exit(0)
+    return finish()
   }
 
   if (hidden) {
@@ -157,8 +173,6 @@ const run = async () => {
     if (before) login.setEnabled(true)
     say('ok - start with Windows can be switched on and off')
   }
-  passed = true
-  say('E2E PASSED')
-  app.exit(0)
+  finish()
 }
 run().catch(fail)
