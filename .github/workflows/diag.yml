@@ -1,0 +1,58 @@
+name: Diag (temporary)
+on:
+  push:
+    branches: [claude/project-thread-ijixeu]
+jobs:
+  official:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - shell: pwsh
+        run: |
+          curl.exe -sSL -o official.exe https://github.com/pinokiocomputer/pinokio/releases/download/v8.4.1/Pinokio.exe
+          (Get-Item official.exe).Length
+          Start-Process ./official.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Pinokio\Pinokio.exe"
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 25
+          "official exited=$($p.HasExited) code=$($p.ExitCode)"
+          Get-Process Pinokio -ErrorAction SilentlyContinue | Format-Table Id, MainWindowTitle
+          exit 0
+  ours:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - shell: bash
+        run: bash tray/test/build-installer.sh > /dev/null
+      - shell: pwsh
+        run: |
+          $u = Resolve-Path dist-win32/win-unpacked
+          function Try-Run($name, $file, $arguments) {
+            Write-Output "=== $name"
+            $a = @{ FilePath = $file; PassThru = $true; RedirectStandardOutput = "$name.out"; RedirectStandardError = "$name.err" }
+            if ($arguments) { $a.ArgumentList = $arguments }
+            $p = Start-Process @a
+            $null = $p.Handle
+            Start-Sleep 15
+            "exited=$($p.HasExited) code=$($p.ExitCode)"
+            Get-Content "$name.out", "$name.err" -ErrorAction SilentlyContinue | Select-Object -First 60
+            Get-Process Pinokio, electron -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 2
+          }
+          Get-ChildItem $u | Format-Table Name, Length
+          Get-ChildItem "$u/resources" | Format-Table Name, Length
+          Get-ChildItem Env: | Where-Object Name -match 'ELECTRON|NODE' | Format-Table
+          $env:PINOKIO_HOME = "$pwd\h1"
+          Try-Run unpacked "$u/Pinokio.exe" '--enable-logging'
+          Try-Run asar "node_modules/electron/dist/electron.exe" "`"$u/resources/app.asar`" --enable-logging"
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          Try-Run asnode "$u/Pinokio.exe" '-p process.version'
+          Remove-Item Env:ELECTRON_RUN_AS_NODE
+          Get-ChildItem h1 -Recurse -Depth 2 -File -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_ -TotalCount 40 }
+          Get-WinEvent -LogName Application -MaxEvents 15 | Format-List TimeCreated, ProviderName, Message
+          exit 0
