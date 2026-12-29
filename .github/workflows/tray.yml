@@ -34,7 +34,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npx electron-builder --win --publish never
+      - run: bash tray/test/build-installer.sh
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: Pinokio-Windows-unsigned
