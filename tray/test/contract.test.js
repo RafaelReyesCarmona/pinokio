@@ -15,6 +15,7 @@ const has = (name, source, pattern) => test(name, () => {
 
 has('main.js loads the tray before anything else', () => read('main.js'), /^require\('\.\/tray'\)/)
 has('updates come from this fork', () => read('package.json'), /"owner": "RafaelReyesCarmona"/)
+has('the original release workflow stays off in this fork', () => read('.github/workflows/build.yml'), /create-release:\s+if: github\.repository == 'pinokiocomputer\/pinokio'/)
 has('full.js quits on window-all-closed', () => read('full.js'), /app\.on\('window-all-closed'/)
 has('full.js shows the window on second-instance', () => read('full.js'), /app\.on\('second-instance'/)
 has('full.js opens pinokio: links from second-instance', () => read('full.js'), /startsWith\('pinokio:'\)/)
