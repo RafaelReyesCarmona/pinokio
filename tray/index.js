@@ -11,6 +11,7 @@ const { buildMenu } = require('./menu')
 const { forLocale } = require('./strings')
 const login = require('./login')
 
+const LIST_WAIT = 1000 // longest the menu waits for a fresh app list
 const QUIT_DELAY = 1000 // same wait as full.js, for child processes to go away
 
 const settings = new Store({ name: 'tray', defaults: { background: true, backgroundNoticeShown: false } })
@@ -179,13 +180,28 @@ const shutdown = (finish) => {
 
 // ---- tray ------------------------------------------------------------------
 
+// Reading the apps can take long while Pinokio prepares itself the first time.
+// The menu then shows the previous list, or says that it is loading.
+let lastList
+let listing
+const refreshList = () => {
+  listing = listing || apps.list()
+    .then((list) => { lastList = list })
+    .catch((error) => {
+      lastList = null
+      console.error('[tray] could not list the apps', error)
+    })
+    .finally(() => { listing = null })
+  return listing
+}
+
 const buildContextMenu = async () => {
-  let list = null
-  try {
-    list = (await apps.list()).map((item) => ({ ...item, busy: busy.has(item.id) }))
-  } catch (error) {
-    console.error('[tray] could not list the apps', error)
-  }
+  await Promise.race([refreshList(), new Promise((resolve) => setTimeout(resolve, LIST_WAIT))])
+  const list = lastList && lastList.map((item) => ({
+    ...item,
+    running: apps.isRunning(item.id),
+    busy: busy.has(item.id),
+  }))
   return Menu.buildFromTemplate(buildMenu({
     apps: list,
     login: login.isEnabled(),
@@ -208,6 +224,7 @@ const showMenu = async () => {
 const createTray = () => {
   apps = new Apps(pinokiod)
   t = forLocale(app.getLocale())
+  refreshList()
   minimal = ['minimal', 'background'].includes(pinokiod.kernel.store.get('mode'))
   tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 }))
   tray.setToolTip('Pinokio')

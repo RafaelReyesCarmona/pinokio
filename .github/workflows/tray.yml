@@ -8,9 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  test:
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,8 +25,16 @@ jobs:
             echo "== e2e $args"
             bash tray/test/run-e2e.sh $args
           done
-      - name: Build the unsigned installer
-        run: npx electron-builder --win --publish never
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: Pinokio-Windows-unsigned

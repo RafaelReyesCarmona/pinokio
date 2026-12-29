@@ -85,9 +85,9 @@ for (const name of ['execSync', 'execFileSync', 'spawnSync']) {
   }
 }
 
-const until = async (what, check) => {
+const until = async (what, check, limit = 40000) => {
   const began = Date.now()
-  const deadline = began + 40000
+  const deadline = began + limit
   while (!(await check())) {
     if (Date.now() > deadline) throw new Error(`timed out: ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -109,7 +109,13 @@ require('../../main.js')
 
 const t = require('../strings')
 const labels = () => (/^es\b/i.test(app.getLocale()) ? t.es : t.en)
-const root = async (label) => (await buildContextMenu()).items.find((item) => item.label.includes(label))
+const contextMenu = async () => {
+  const began = Date.now()
+  const menu = await buildContextMenu()
+  if (Date.now() - began > 2500) fail(new Error(`the menu took ${Date.now() - began} ms to open`))
+  return menu
+}
+const root = async (label) => (await contextMenu()).items.find((item) => item.label.includes(label))
 const entry = async (name, label) => {
   const item = await root(name)
   return item && item.submenu ? item.submenu.items.find((sub) => sub.label === label) : null
@@ -142,7 +148,7 @@ const run = async () => {
   await new Promise((resolve) => setTimeout(resolve, 2500)) // full.js would quit after 1 s
   say('ok - still running with no windows')
 
-  assert(await root('Demo && Co'), 'title is escaped')
+  await until('the menu lists the apps', () => root('Demo && Co'), 90000)
   assert.strictEqual((await entry('Demo', l.stop)).enabled, false)
   ;(await entry('Demo', l.start)).click()
   await until('app started', async () => { const e = await entry('Demo', l.stop); return e && e.enabled })

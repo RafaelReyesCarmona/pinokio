@@ -66,6 +66,13 @@ test('menu entries follow the state of each app', () => {
   assert.strictEqual(items.find((item) => item.label === strings.es.background).checked, false)
 })
 
+test('the menu says whether the app list is loading, unreadable or empty', () => {
+  const texts = (apps) => buildMenu({ apps }, strings.es, {}).map((item) => item.label)
+  assert(texts(undefined).includes(strings.es.loading))
+  assert(texts(null).includes(strings.es.appsFailed))
+  assert(texts([]).includes(strings.es.noApps))
+})
+
 test('both languages have the same texts', () => {
   assert.deepStrictEqual(Object.keys(strings.es), Object.keys(strings.en))
 })

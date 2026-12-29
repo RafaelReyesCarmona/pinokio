@@ -21,7 +21,8 @@ const appItem = (app, t, actions) => {
 
 const buildMenu = ({ apps, login, background, showBackground }, t, actions) => {
   let appItems
-  if (!apps) appItems = [{ label: t.appsFailed, enabled: false }]
+  if (apps === undefined) appItems = [{ label: t.loading, enabled: false }]
+  else if (!apps) appItems = [{ label: t.appsFailed, enabled: false }]
   else if (apps.length === 0) appItems = [{ label: t.noApps, enabled: false }]
   else appItems = apps.map((app) => appItem(app, t, actions))
 
