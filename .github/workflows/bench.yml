@@ -5,7 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
+  trace:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      PINOKIO_HOME: C:\pinokio-bench
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: bash bench/trace-run.sh
+        shell: bash
   bench:
+    if: contains(github.event.head_commit.message, '[full]')
     runs-on: windows-2022
     timeout-minutes: 45
     strategy:
