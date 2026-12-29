@@ -60,7 +60,7 @@ const fail = (error) => {
   say(`E2E FAILED ${error.stack}`)
   app.exit(1)
 }
-setTimeout(() => fail(new Error('timeout')), 150000)
+setTimeout(() => fail(new Error('timeout')), 280000)
 
 const finish = () => {
   say('E2E PASSED')
@@ -74,6 +74,17 @@ setInterval(() => {
   if (late > 1500) say(`note - main process was blocked for ${late} ms`)
   lastTick = Date.now()
 }, 250)
+// Pinokio's first start on a cold Windows machine keeps Node's file threads busy
+// for about a minute, which delays every app action (also in its own window).
+let probing = false
+setInterval(async () => {
+  if (probing) return
+  probing = true
+  const began = Date.now()
+  await fs.promises.stat(__filename)
+  if (Date.now() - began > 1500) say(`note - a file read waited ${Date.now() - began} ms`)
+  probing = false
+}, 250)
 for (const name of ['execSync', 'execFileSync', 'spawnSync']) {
   const childProcess = require('child_process')
   const original = childProcess[name]
@@ -85,7 +96,7 @@ for (const name of ['execSync', 'execFileSync', 'spawnSync']) {
   }
 }
 
-const until = async (what, check, limit = 40000) => {
+const until = async (what, check, limit = 120000) => {
   const began = Date.now()
   const deadline = began + limit
   while (!(await check())) {
@@ -148,7 +159,7 @@ const run = async () => {
   await new Promise((resolve) => setTimeout(resolve, 2500)) // full.js would quit after 1 s
   say('ok - still running with no windows')
 
-  await until('the menu lists the apps', () => root('Demo && Co'), 90000)
+  await until('the menu lists the apps', () => root('Demo && Co'))
   assert.strictEqual((await entry('Demo', l.stop)).enabled, false)
   ;(await entry('Demo', l.start)).click()
   await until('app started', async () => { const e = await entry('Demo', l.stop); return e && e.enabled })
