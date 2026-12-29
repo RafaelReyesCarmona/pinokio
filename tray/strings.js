@@ -33,6 +33,7 @@ const es = {
   removeQuestion: (name) => `¿Borrar ${name}?`,
   removeDetail: (dir) => `Se borrará para siempre esta carpeta con todo su contenido, incluidos los modelos y resultados guardados en ella:\n\n${dir}`,
   stopTimeout: 'La aplicación no se ha parado a tiempo.',
+  portInUse: (port) => `Otro programa, quizá otro Pinokio, ya usa el puerto ${port}. Ciérralo y vuelve a intentarlo.`,
 }
 
 const en = {
@@ -70,6 +71,7 @@ const en = {
   removeQuestion: (name) => `Delete ${name}?`,
   removeDetail: (dir) => `This folder and everything in it, including models and results saved there, will be deleted permanently:\n\n${dir}`,
   stopTimeout: 'The app did not stop in time.',
+  portInUse: (port) => `Another program, maybe another Pinokio, is using port ${port}. Close it and try again.`,
 }
 
 module.exports = { es, en, forLocale: (locale) => (/^es\b/i.test(locale || '') ? es : en) }

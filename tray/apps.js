@@ -20,8 +20,14 @@ class Apps {
     this.fetch = fetch
     this.retryDelay = retryDelay
     this.watchers = new Set()
-    // api.unlisten() leaves an undefined listener that api.ondata() then calls,
-    // so there is one listener for the whole session.
+  }
+
+  watch(watcher) {
+    this.watchers.add(watcher)
+    // Pinokio makes a new api when it restarts itself. One listener for each:
+    // api.unlisten() leaves an undefined listener that api.ondata() then calls.
+    if (this.listening === this.api) return
+    this.listening = this.api
     this.api.listen('tray', (packet) => {
       for (const watcher of [...this.watchers]) watcher(packet)
     })
@@ -107,7 +113,7 @@ class Apps {
       this.watchers.delete(watcher)
       if (type === 'error') onError(data)
     }
-    this.watchers.add(watcher)
+    this.watch(watcher)
   }
 
   async stop(id) {
@@ -133,7 +139,7 @@ class Apps {
         if (type === 'error') reject(new Error(String(data)))
         if (type === 'disconnect') resolve()
       }
-      this.watchers.add(watcher)
+      this.watch(watcher)
     })
     finished.catch(() => {})
     try {

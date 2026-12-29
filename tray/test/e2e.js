@@ -1,17 +1,31 @@
-// Drives the real Pinokio through the tray's own menu, with throwaway home
-// folders and two fixture apps. Options: --tray-hidden, --minimal.
-// Run it with run-e2e.sh: it ends through the tray's own Quit, which kills the
-// process, so the verdict is the last line it reports and not the exit code.
+// Drives the real engine and the real windows, playing the part of the icon:
+// it sends what pinokio-tray.exe sends. Throwaway folders and two fixture apps.
+// Usage: node tray/test/e2e.js [--minimal]
+// Close your own Pinokio first: it uses the same port.
 const assert = require('assert')
+const { spawn, execFileSync } = require('child_process')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
+const root = path.resolve(__dirname, '..', '..')
+const electron = require(path.join(root, 'node_modules', 'electron'))
+const { MARK } = require('../link')
+const minimal = process.argv.includes('--minimal')
+const server = 'http://localhost:42000'
+const DEBUG_PORT = 9333
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pinokio-tray-'))
-process.env.HOME = process.env.USERPROFILE = tmp
-process.env.PINOKIO_TRAY = '1'
 const home = path.join(tmp, 'pinokio')
-process.env.PINOKIO_HOME = home
+const env = {
+  ...process.env,
+  HOME: tmp,
+  USERPROFILE: tmp,
+  PINOKIO_HOME: home,
+  PINOKIO_TRAY_DATA: path.join(tmp, 'data'),
+  PINOKIO_TRAY_ICON: process.execPath, // ends at once, like a second icon
+  PINOKIO_TRAY_LANG: 'en',
+}
 
 const write = (file, text) => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -20,7 +34,7 @@ const write = (file, text) => {
 const demo = path.join(home, 'api', 'demo')
 write(path.join(demo, 'pinokio.js'), `module.exports = {
   version: '4.0', title: 'Demo & Co',
-  menu: async (kernel, info) => [
+  menu: async () => [
     { default: true, text: 'Start', href: 'start.js' },
     { text: 'Update', href: 'update.js' },
   ],
@@ -31,165 +45,206 @@ write(path.join(home, 'api', 'fresh', 'pinokio.js'), `module.exports = {
   version: '4.0', title: 'Fresh', menu: async () => [{ default: true, text: 'Install', href: 'install.js' }],
 }`)
 write(path.join(home, 'api', 'fresh', 'install.js'), `module.exports = { run: [] }`)
-
-const minimal = process.argv.includes('--minimal')
 if (minimal) write(path.join(tmp, '.pinokio', 'config.json'), JSON.stringify({ mode: 'minimal' }))
 
-const { app, BrowserWindow, Tray, dialog, shell } = require('electron')
-app.setPath('userData', path.join(tmp, 'userData'))
-const hidden = process.argv.includes('--tray-hidden')
-const opened = []
-shell.openExternal = async (url) => { opened.push(url) }
-const trays = new Set()
-const { setToolTip } = Tray.prototype
-Tray.prototype.setToolTip = function (...args) {
-  trays.add(this)
-  return setToolTip.apply(this, args)
-}
-const asked = []
-dialog.showMessageBox = async (options) => { asked.push(options); return { response: 0 } }
-dialog.showErrorBox = (title, text) => fail(new Error(`${title}: ${text}`))
-
-// pinokiod redirects console.log, so report through the file descriptor.
-const logFile = process.env.E2E_LOG
-const say = (text) => {
-  try { fs.writeSync(2, `${text}\n`) } catch (_) {}
-  if (logFile) fs.appendFileSync(logFile, `${text}\n`)
-}
-const fail = (error) => {
-  say(`E2E FAILED ${error.stack}`)
-  app.exit(1)
-}
-setTimeout(() => fail(new Error('timeout')), 280000)
-
-const finish = () => {
-  say('E2E PASSED')
-  actions.quit()
-}
-
-// Slow spots would freeze the menu for the user, so make them visible.
-let lastTick = Date.now()
-setInterval(() => {
-  const late = Date.now() - lastTick - 250
-  if (late > 1500) say(`note - main process was blocked for ${late} ms`)
-  lastTick = Date.now()
-}, 250)
-// Pinokio's first start on a cold Windows machine keeps Node's file threads busy
-// for about a minute, which delays every app action (also in its own window).
-let probing = false
-setInterval(async () => {
-  if (probing) return
-  probing = true
+const log = fs.openSync(path.join(tmp, 'log.txt'), 'a')
+const say = (text) => console.log(text)
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const until = async (what, check, limit = 60000) => {
   const began = Date.now()
-  await fs.promises.stat(__filename)
-  if (Date.now() - began > 1500) say(`note - a file read waited ${Date.now() - began} ms`)
-  probing = false
-}, 250)
-for (const name of ['execSync', 'execFileSync', 'spawnSync']) {
-  const childProcess = require('child_process')
-  const original = childProcess[name]
-  childProcess[name] = (...args) => {
-    const began = Date.now()
-    try { return original(...args) } finally {
-      if (Date.now() - began > 1500) say(`note - ${name} ${String(args[0]).slice(0, 80)} took ${Date.now() - began} ms`)
-    }
-  }
-}
-
-const until = async (what, check, limit = 120000) => {
-  const began = Date.now()
-  const deadline = began + limit
   while (!(await check())) {
-    if (Date.now() > deadline) throw new Error(`timed out: ${what}`)
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    if (last('failed')) throw new Error(`the engine failed: ${last('failed').text}`)
+    if (Date.now() > began + limit) throw new Error(`timed out: ${what}`)
+    await delay(100)
   }
   say(`ok - ${what} (${Date.now() - began} ms)`)
 }
 
-const Pinokiod = require('pinokiod')
-const { start } = Pinokiod.prototype
-let ready = false
-Pinokiod.prototype.start = async function (...args) {
-  const result = await start.apply(this, args)
-  setTimeout(() => { ready = true }, 1500)
-  return result
+// ---- the icon ------------------------------------------------------------------
+
+let engine
+let restarted = false
+let told = [] // what the engine asked of the icon
+const count = (type) => told.filter((message) => message.type === type).length
+const last = (type) => told.filter((message) => message.type === type).pop()
+const tell = (message) => engine.stdin.write(`${JSON.stringify(message)}\n`)
+
+const startEngine = () => {
+  const child = spawn(electron, [path.join(root, 'tray', 'engine.js')], {
+    env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
+    stdio: ['pipe', 'pipe', log],
+  })
+  engine = child
+  let rest = ''
+  child.stdin.on('error', () => {})
+  child.stdout.on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n')
+    rest = lines.pop()
+    for (const line of lines) {
+      if (!line.startsWith(MARK)) {
+        fs.writeSync(log, `${line}\n`)
+        continue
+      }
+      const message = JSON.parse(line.slice(MARK.length))
+      told.push(message)
+      if (message.type === 'confirm') tell({ type: 'answer', seq: message.seq, yes: true })
+      if (message.type === 'open') openWindow(message.page)
+    }
+  })
+  child.on('exit', () => {
+    child.gone = true
+    if (last('restart') && !restarted) {
+      restarted = true
+      startEngine()
+    }
+  })
 }
 
-const { actions, buildContextMenu } = require('..')
-require('../../main.js')
-
-const t = require('../strings')
-const labels = () => (/^es\b/i.test(app.getLocale()) ? t.es : t.en)
-const contextMenu = async () => {
+let sequence = 0
+const menu = async () => {
+  const seq = ++sequence
   const began = Date.now()
-  const menu = await buildContextMenu()
-  if (Date.now() - began > 2500) fail(new Error(`the menu took ${Date.now() - began} ms to open`))
-  return menu
+  tell({ type: 'menu', seq, login: false })
+  while (!last('menu') || last('menu').seq !== seq) {
+    if (Date.now() - began > 2500) throw new Error('the menu took more than 2.5 s')
+    await delay(20)
+  }
+  return last('menu').items
 }
-const root = async (label) => (await contextMenu()).items.find((item) => item.label.includes(label))
+const item = async (label) => (await menu()).find((entry) => entry.label && entry.label.includes(label))
 const entry = async (name, label) => {
-  const item = await root(name)
-  return item && item.submenu ? item.submenu.items.find((sub) => sub.label === label) : null
+  const app = await item(name)
+  return app && app.submenu && app.submenu.find((sub) => sub.label === label)
 }
-const windows = () => BrowserWindow.getAllWindows()
+const click = async (target) => tell({ type: 'click', id: (await target).id })
+const enabled = (name, label) => async () => { const e = await entry(name, label); return e && e.enabled }
+
+// ---- windows -------------------------------------------------------------------
+
+const electrons = new Set()
+const openWindow = (page) => {
+  const flags = (process.env.ELECTRON_FLAGS || '').split(' ').filter(Boolean)
+  const args = [...flags, `--remote-debugging-port=${DEBUG_PORT}`, root]
+  if (page) args.push(`pinokio://${page}`)
+  const child = spawn(electron, args, { env, stdio: ['ignore', log, log] })
+  electrons.add(child)
+  child.on('exit', () => electrons.delete(child))
+}
+const windows = async () => {
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json`)).json()
+    return targets.filter((target) => target.type === 'page')
+  } catch (_) {
+    return []
+  }
+}
+const showsHome = async () => (await windows()).some((win) => win.url.startsWith(server))
+const closeWindows = async () => {
+  for (const win of await windows()) await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/close/${win.id}`)
+}
+const alive = () => fetch(server).then(() => true, () => false)
+
+// ---- the tests -----------------------------------------------------------------
+
+const t = require('../strings').en
 
 const run = async () => {
-  await until('pinokio started', () => ready)
-  const l = labels()
-  await until('there is exactly one tray icon', () => [...trays].filter((tray) => !tray.isDestroyed()).length === 1)
-
+  if (await alive()) throw new Error('Pinokio is already running: close it first')
+  startEngine()
+  openWindow() // at the same time, as when the user opens Pinokio
   if (minimal) {
-    assert.strictEqual(trays.size, 2, 'minimal.js still creates a tray icon to replace')
-    assert.strictEqual(opened.length, hidden ? 0 : 1, 'the browser opens unless started hidden')
-    ;(await root(l.open)).click()
-    await until('open uses the browser', () => opened.length === (hidden ? 1 : 2))
-    assert.strictEqual(await root(l.background), undefined)
-    return finish()
+    await until('minimal mode is ready', () => count('ready') === 1)
+    tell({ type: 'open' })
+    await until('open uses the browser', () => count('url') === 1 && last('url').url.startsWith(server))
+    assert.strictEqual(await item(t.background), undefined)
+    assert.strictEqual(count('open'), 0)
+    return quit()
   }
 
-  if (hidden) {
-    await until('no window after a hidden start', () => windows().length === 0)
-    ;(await root(l.open)).click()
-    await until('open shows a window', () => windows().length === 1 && windows()[0].isVisible())
-  } else {
-    await until('main window is open', () => windows().length === 1)
-  }
-  windows().forEach((win) => win.close())
-  await until('window closed', () => windows().length === 0)
-  await new Promise((resolve) => setTimeout(resolve, 2500)) // full.js would quit after 1 s
-  say('ok - still running with no windows')
+  await until('the window shows Pinokio', showsHome)
+  await until('the menu lists the apps', () => item('Demo && Co'))
+  assert.strictEqual((await entry('Demo', t.stop)).enabled, false)
+  await click(entry('Demo', t.start))
+  await until('app started', enabled('Demo', t.stop))
 
-  await until('the menu lists the apps', () => root('Demo && Co'))
-  assert.strictEqual((await entry('Demo', l.stop)).enabled, false)
-  ;(await entry('Demo', l.start)).click()
-  await until('app started', async () => { const e = await entry('Demo', l.stop); return e && e.enabled })
-  ;(await entry('Demo', l.stop)).click()
-  await until('app stopped', async () => { const e = await entry('Demo', l.start); return e && e.enabled })
+  await closeWindows()
+  await until('closing the window ends Electron', () => electrons.size === 0, 20000)
+  await delay(1500)
+  assert(await alive())
+  assert.strictEqual(await enabled('Demo', t.stop)(), true)
+  assert.strictEqual(last('notify').text, t.stillRunning)
+  say('ok - the engine and the app keep running with no windows')
 
-  ;(await entry('Demo', l.start)).click()
-  await until('app started again', async () => { const e = await entry('Demo', l.stop); return e && e.enabled })
-  ;(await entry('Demo', l.update)).click()
-  await until('running app is stopped and updated', () => asked.length === 1 && fs.existsSync(path.join(demo, 'updated.txt')))
-  await until('update finished', async () => { const e = await entry('Demo', l.start); return e && e.enabled })
+  await click(entry('Demo', t.stop))
+  await until('app stopped', enabled('Demo', t.start))
+  tell({ type: 'open' })
+  await until('open shows the window again', showsHome, 30000)
 
-  ;(await entry('Fresh', l.start)).click()
-  await until('an app that is not installed opens its page', () => windows().some((win) => win.webContents.getURL().includes('/pinokio/browser/fresh')))
+  // What the setup pages do after installing components. The engine must stay,
+  // and with it the only icon.
+  const { pid } = engine
+  const answer = await fetch(`${server}/restart`, { method: 'POST' }).catch(() => ({}))
+  if (answer.body) await answer.text().catch(() => {})
+  await delay(2000)
+  await until('Pinokio works again after its own restart', alive)
+  assert.strictEqual(engine.pid, pid)
+  assert(!engine.gone)
+  await until('the menu works after it', () => item('Demo && Co'))
 
-  ;(await entry('Demo', l.remove)).click()
-  await until('app deleted', () => asked.length === 2 && !fs.existsSync(demo))
-  await until('deleted app left the menu', async () => !(await root('Demo')))
+  await click(entry('Demo', t.start))
+  await until('app started again', enabled('Demo', t.stop))
+  await click(entry('Demo', t.update))
+  await until('running app is stopped and updated', () => count('confirm') === 1 && fs.existsSync(path.join(demo, 'updated.txt')))
+  await until('update finished', enabled('Demo', t.start))
+
+  await click(entry('Fresh', t.start))
+  await until('an app that is not installed opens its page', async () =>
+    (await windows()).some((win) => win.url.includes('/pinokio/browser/fresh')), 30000)
+
+  await click(entry('Demo', t.remove))
+  await until('app deleted', () => count('confirm') === 2 && !fs.existsSync(demo))
+  await until('deleted app left the menu', async () => !(await item('Demo')))
   assert(fs.existsSync(path.join(home, 'api', 'fresh')), 'other apps are untouched')
 
-  if (process.platform === 'win32') {
-    const login = require('../login')
-    const before = login.isEnabled()
-    login.setEnabled(true)
-    assert.strictEqual(login.isEnabled(), true)
-    login.setEnabled(false)
-    assert.strictEqual(login.isEnabled(), false)
-    if (before) login.setEnabled(true)
-    say('ok - start with Windows can be switched on and off')
-  }
-  finish()
+  await click(item(t.login))
+  await until('the icon is asked to start with Windows', () => count('login') === 1 && last('login').enabled === true)
+
+  engine.kill('SIGKILL')
+  await until('the engine is gone', () => engine.gone)
+  startEngine()
+  await until('the engine is back', () => count('ready') === 2)
+  await until('the open window comes back with it', showsHome, 30000)
+
+  // Its own Restart button closes everything and opens it again.
+  await fetch(`${server}/onrestart`, { method: 'POST' }).catch(() => {})
+  await until('Pinokio restarts completely', () => restarted && count('ready') === 3)
+  await until('and shows its window', showsHome, 30000)
+  await quit()
 }
-run().catch(fail)
+
+const quit = async () => {
+  await click(item(t.quit))
+  await until('quit ends the engine', () => engine.gone, 20000)
+  assert.strictEqual(count('quit'), 1)
+  await until('quit closes the windows', async () => electrons.size === 0 && (await windows()).length === 0, 20000)
+}
+
+const end = (error) => {
+  if (error) {
+    console.error(fs.readFileSync(path.join(tmp, 'log.txt'), 'utf8').split('\n').slice(-80).join('\n'))
+    console.error('E2E FAILED', error)
+  } else {
+    say('E2E PASSED')
+  }
+  for (const child of [engine, ...electrons]) {
+    if (!child || child.exitCode !== null) continue
+    if (process.platform === 'win32') {
+      try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }) } catch (_) {}
+    } else {
+      child.kill('SIGKILL')
+    }
+  }
+  process.exit(error ? 1 : 0)
+}
+setTimeout(() => end(new Error('timeout')), 280000)
+run().then(() => end(), end)
