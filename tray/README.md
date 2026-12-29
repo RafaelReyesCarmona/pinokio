@@ -25,12 +25,13 @@ node --test tray/test/unit.test.js tray/test/contract.test.js
 
 También vale el botón **Sync fork** de GitHub. No uses «Discard commits»: borraría este añadido.
 
-Solo hay dos líneas cambiadas en ficheros del original:
+En ficheros del original solo cambian tres líneas y el principio del `README.md`:
 
 | Fichero | Línea | Para qué |
 | --- | --- | --- |
 | `main.js` | `require('./tray')`, la primera | Carga la bandeja |
 | `package.json` | `build.publish[0].owner` | Las actualizaciones automáticas se buscan en este fork. Con el valor original, la siguiente versión oficial sustituiría a esta y el icono desaparecería |
+| `.github/workflows/build.yml` | `if` de `create-release` | Apaga aquí la publicación del original, que necesita las claves de firma de su autor |
 
 Si alguna da conflicto, acepta la versión del original y vuelve a poner esa línea.
 
@@ -41,4 +42,11 @@ Si alguna da conflicto, acepta la versión del original y vuelve a poner esa lí
 - `node --test tray/test/unit.test.js tray/test/contract.test.js`
 - `bash tray/test/run-e2e.sh`, y también con `--tray-hidden` y `--minimal`. Arranca Pinokio de verdad con carpetas temporales. Cierra antes tu Pinokio: usa el mismo puerto.
 
-El workflow `Tray` hace todo esto en Windows y deja el instalador sin firmar como artefacto.
+El workflow `Tray` hace todo esto en Windows, crea el instalador sin firmar, lo instala y comprueba que arranca.
+
+## Publicar
+
+Cada cambio en `main` pasa por el workflow `Tray`. Si todo funciona y la versión de `package.json` no está publicada, crea la publicación con el instalador, y los Pinokio ya instalados la ofrecen como actualización.
+
+- Al fusionar una versión nueva del original, su número cambia y se publica sola.
+- Para publicar un cambio propio entre dos versiones del original, sube el número de `version` en `package.json`.

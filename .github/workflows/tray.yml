@@ -2,6 +2,8 @@ name: Tray
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -42,6 +44,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Pinokio-Windows-unsigned
-          path: dist-win32/Pinokio.exe
+          path: |
+            dist-win32/Pinokio.exe
+            dist-win32/Pinokio.exe.blockmap
+            dist-win32/latest.yml
           if-no-files-found: error
           retention-days: 30
+  # Publishes each version once. Installed copies update themselves from here.
+  release:
+    if: github.event_name == 'push'
+    needs: [test, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pinokio-Windows-unsigned
+          path: dist
+      - run: |
+          version=$(node -p "require('./package.json').version")
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::notice::v$version is already published; change the version in package.json to publish again"
+            exit 0
+          fi
+          gh release create "v$version" dist/Pinokio.exe dist/Pinokio.exe.blockmap dist/latest.yml \
+            --target "$GITHUB_SHA" --title "Pinokio $version con icono de bandeja" --notes-file tray/RELEASE_NOTES.md
