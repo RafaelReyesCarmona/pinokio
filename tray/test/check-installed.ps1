@@ -15,6 +15,9 @@ Add-Type -Namespace Win -Name Api -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+[StructLayout(LayoutKind.Sequential)] public struct Icon { public uint Size; public IntPtr Window; public uint Id; public Guid Guid; }
+[StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+[DllImport("shell32.dll")] public static extern int Shell_NotifyIconGetRect(ref Icon icon, out Rect place);
 '@
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -39,6 +42,14 @@ function Tell-Icon($message) { # what Windows sends when the icon is clicked
   $window = [Win.Api]::FindWindow('PinokioTray', [NullString]::Value)
   if ($window -eq [IntPtr]::Zero) { throw 'the icon does not answer' }
   [Win.Api]::PostMessage($window, 0x8001, [IntPtr]::Zero, [IntPtr]$message) | Out-Null
+}
+function Icon-Shown { # asks Windows whether the icon is by the clock or behind the arrow
+  $icon = New-Object Win.Api+Icon
+  $icon.Size = [Runtime.InteropServices.Marshal]::SizeOf($icon)
+  $icon.Window = [Win.Api]::FindWindow('PinokioTray', [NullString]::Value)
+  $icon.Id = 1
+  $place = New-Object Win.Api+Rect
+  [Win.Api]::Shell_NotifyIconGetRect([ref]$icon, [ref]$place) -eq 0
 }
 function Click-Icon { Tell-Icon 0x400 }
 function Open-Menu {
@@ -73,7 +84,7 @@ function Test-Installed {
   Write-Output 'ok - installed'
 
   Start-Process $exe
-  Until 'the icon is there' { (Icons).Count -eq 1 }
+  Until 'the icon is there' { (Icons).Count -eq 1 -and (Icon-Shown) }
   Until 'the window opens' { (Window).Count -ge 1 }
   Until 'Pinokio answers' { Server }
   Start-Sleep 5
@@ -113,10 +124,11 @@ function Test-Installed {
   $command = (Get-ItemProperty $run).Pinokio
   $began = $clock.Elapsed.TotalSeconds
   Start-Process $command.Trim('"')
-  Until 'started with Windows: the icon' { (Icons).Count -eq 1 } 10
+  Until 'started with Windows: the icon' { (Icons).Count -eq 1 -and (Icon-Shown) } 10
   Until 'started with Windows: Pinokio answers' { Server }
   Start-Sleep 5
   if ((Window).Count -ne 0) { throw 'it opened a window' }
+  if (-not (Icon-Shown)) { throw 'the icon is gone' }
   Write-Output "ok - hidden, with $(Memory) MB"
   Open-Menu; Picture 'menu-hidden'; Press 0x1B
 
