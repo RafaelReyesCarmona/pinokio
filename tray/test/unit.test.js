@@ -1,6 +1,8 @@
 // Run: node --test tray/test/unit.test.js tray/test/contract.test.js
 const test = require('node:test')
 const assert = require('node:assert')
+const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const { Apps } = require('../apps')
 const { buildMenu } = require('../menu')
@@ -75,4 +77,43 @@ test('the menu says whether the app list is loading, unreadable or empty', () =>
 
 test('both languages have the same texts', () => {
   assert.deepStrictEqual(Object.keys(strings.es), Object.keys(strings.en))
+})
+
+test('app messages still arrive after Pinokio restarts itself', () => {
+  const listeners = []
+  const newApi = () => ({ running: {}, listen: (_name, listener) => listeners.push(listener) })
+  const apps = fake()
+  apps.pinokiod.kernel.api = newApi()
+  const errors = []
+  apps.watchStart(path.join(root, 'a'), (error) => errors.push(error))
+  apps.watchStart(path.join(root, 'b'), (error) => errors.push(error))
+  assert.strictEqual(listeners.length, 1)
+  apps.pinokiod.kernel.api = newApi()
+  apps.watchStart(path.join(root, 'c'), (error) => errors.push(error))
+  assert.strictEqual(listeners.length, 2)
+  listeners[1]({ id: path.join(root, 'c', 'start.js'), type: 'error', data: 'x' })
+  assert.deepStrictEqual(errors, ['x'])
+})
+
+test('messages survive being cut anywhere, and other text is skipped', () => {
+  const { receive } = require('../link')
+  const stream = new (require('events'))()
+  stream.setEncoding = () => {}
+  const got = []
+  receive(stream, (message) => got.push(message))
+  for (const char of 'noise\n{"type":"a"}\n\n{"type":"ñ"}\n{"type"') stream.emit('data', char)
+  assert.deepStrictEqual(got, [{ type: 'a' }, { type: 'ñ' }])
+})
+
+test('settings written by the engine are read back, and survive a broken file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinokio-unit-'))
+  process.env.PINOKIO_TRAY_DATA = dir
+  const { JsonStore } = require('../link')
+  const store = new JsonStore({ name: 'tray', defaults: { background: true } })
+  assert.strictEqual(store.get('background'), true)
+  store.set('background', false)
+  assert.strictEqual(new JsonStore({ name: 'tray', defaults: { background: true } }).get('background'), false)
+  fs.writeFileSync(path.join(dir, 'tray.json'), '{')
+  assert.strictEqual(store.get('background'), true)
+  delete process.env.PINOKIO_TRAY_DATA
 })

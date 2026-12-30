@@ -1,0 +1,24 @@
+#pragma code_page(65001)
+1 ICON "tray.ico"
+1 24 "tray.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+{
+  BLOCK "StringFileInfo"
+  {
+    BLOCK "040904b0"
+    {
+      VALUE "FileDescription", "Pinokio"
+      VALUE "ProductName", "Pinokio"
+      VALUE "FileVersion", "1.0.0"
+      VALUE "OriginalFilename", "pinokio-tray.exe"
+    }
+  }
+  BLOCK "VarFileInfo"
+  {
+    VALUE "Translation", 0x409, 1200
+  }
+}

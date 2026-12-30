@@ -19,14 +19,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: node --test tray/test/unit.test.js tray/test/contract.test.js
+      - run: node --test fast/fast.test.js tray/test/unit.test.js tray/test/contract.test.js
       - name: Drive the real app
         shell: bash
         run: |
-          for args in "" "--tray-hidden" "--minimal" "--minimal --tray-hidden"; do
-            echo "== e2e $args"
-            bash tray/test/run-e2e.sh $args
-          done
+          node tray/test/e2e.js
+          node tray/test/e2e.js --minimal
   installer:
     runs-on: windows-2022
     timeout-minutes: 20
@@ -41,6 +39,12 @@ jobs:
       - name: Install it and start the installed program
         shell: pwsh
         run: ./tray/test/check-installed.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: dist-win32/pictures
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: Pinokio-Windows-unsigned

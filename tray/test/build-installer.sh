@@ -3,6 +3,7 @@
 # does all its work but its process never ends, so do not wait for that: it
 # writes latest.yml last, with the checksum of the finished installer.
 cd "$(dirname "$0")/../.." || exit 1
+bash tray/host/build.sh || exit 1
 rm -f dist-win32/latest.yml
 # Outside the project: electron-builder packs every file it finds here, and a
 # file that grows meanwhile corrupts the package.

@@ -1,7 +1,7 @@
 {
   "name": "Pinokio",
   "private": true,
-  "version": "8.4.1",
+  "version": "8.4.2",
   "homepage": "https://pinokio.co",
   "description": "pinokio",
   "main": "main.js",
@@ -63,7 +63,8 @@
       {
         "from": "assets/icon_small.png",
         "to": "assets/icon_small.png"
-      }
+      },
+      { "from": "tray/host/bin", "to": "tray" }
     ],
     "protocols": [
       {

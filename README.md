@@ -13,6 +13,8 @@ Esta es una versión de [Pinokio](https://github.com/pinokiocomputer/pinokio) qu
 | Icono junto al reloj | Solo en el modo mínimo, con abrir, reiniciar y salir | Siempre, con un menú para gestionar cada aplicación |
 | Iniciar, parar, actualizar y borrar aplicaciones | Desde la ventana | Desde la ventana o desde el icono |
 | Arrancar con Windows | No | Opcional: arranca oculto, solo con el icono |
+| Al arrancar | Repite cada vez varias preguntas lentas a Windows | Recuerda las respuestas y arranca antes. El icono aparece al momento |
+| Con la ventana cerrada | No sigue en marcha | Se cierra Electron entero: quedan el motor y un icono pequeño, hecho en Rust |
 | Actualizaciones de Pinokio | Desde el repositorio original | Desde este repositorio, para no perder el icono |
 
 Los cambios son solo para Windows.
@@ -21,7 +23,7 @@ Los cambios son solo para Windows.
 
 <img src=".github/bandeja/icono.png" width="155" alt="Icono de Pinokio junto al reloj de Windows">
 
-Haz clic izquierdo en el icono para abrir Pinokio y clic derecho para ver el menú. Si no lo ves, pulsa la flecha **^** junto al reloj y arrástralo a la barra.
+Haz clic izquierdo en el icono para abrir Pinokio y clic derecho para ver el menú. Windows suele esconderlo tras la flecha **^** junto al reloj. Púlsala y arrastra el icono a la barra para verlo siempre.
 
 <img src=".github/bandeja/menu.png" width="565" alt="Menú del icono de Pinokio, con el submenú de una aplicación abierto">
 
@@ -42,7 +44,7 @@ El menú sale en español o en inglés, según el idioma de Windows. La primera 
 
 ## Mantenerlo al día con el original
 
-El añadido está en la carpeta [`tray`](tray), separado del código original, para poder incorporar sus novedades sin volver a programarlo. Los pasos están en [`tray/README.md`](tray/README.md).
+El añadido está en las carpetas [`tray`](tray) (icono) y [`fast`](fast) (arranque), separado del código original, para poder incorporar sus novedades sin volver a programarlo. Los pasos están en [`tray/README.md`](tray/README.md).
 
 ---
 <!-- Fin del añadido de este fork -->
