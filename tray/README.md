@@ -67,3 +67,4 @@ Cada cambio en `main` pasa por el workflow `Tray`. Si todo funciona y la versió
 
 - Al fusionar una versión nueva del original, su número cambia y se publica sola.
 - Para publicar un cambio propio entre dos versiones del original, sube el número de `version` en `package.json`.
+- Si tras fusionar no aparece la publicación, lánzala a mano: en GitHub, **Actions**, **Tray**, **Run workflow**, con la rama `main`.

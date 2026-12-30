@@ -56,7 +56,8 @@ jobs:
           retention-days: 30
   # Publishes each version once. Installed copies update themselves from here.
   release:
-    if: github.event_name == 'push'
+    # Also by hand ("Run workflow" on main), for when GitHub misses a push.
+    if: github.ref == 'refs/heads/main'
     needs: [test, installer]
     runs-on: ubuntu-latest
     permissions:
